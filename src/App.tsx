@@ -1,122 +1,182 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
 
-function App() {
-  const [count, setCount] = useState(0)
+import "./App.css";
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+import ConfirmModal from "./components/ConfirmModal";
+import DesignPage from "./components/DesignPage";
+import Header from "./components/Header";
+import { UploadIcon } from "./components/Icons";
+import SuccessModal from "./components/SuccessModal";
+import UploadModal from "./components/UploadModal";
+import type { KRSRecord } from "./lib/extractKRS";
+import { loadSavedKRS, saveKRS, type SavedKRS } from "./lib/storage";
 
-      <div className="ticks"></div>
+// Layar utama: beranda atau halaman pengaturan desain (#desain).
+type View = "home" | "design";
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+// Urutan pop-up di beranda: upload -> berhasil -> konfirmasi data
+type Stage = "idle" | "upload" | "success" | "confirm";
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+const DESIGN_HASH = "#desain";
+
+function viewFromLocation(hasSavedData: boolean): View {
+  return window.location.hash === DESIGN_HASH && hasSavedData
+    ? "design"
+    : "home";
 }
 
-export default App
+export default function App() {
+  const [saved, setSaved] = useState<SavedKRS | null>(loadSavedKRS);
+  const [view, setView] = useState<View>(() => viewFromLocation(saved !== null));
+  const [stage, setStage] = useState<Stage>("idle");
+  const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState("");
+
+  // Hasil ekstraksi yang sedang diperiksa (belum disimpan)
+  const [extracted, setExtracted] = useState<{
+    fileName: string;
+    records: KRSRecord[];
+  } | null>(null);
+
+  // Tombol Back/Forward browser
+  useEffect(() => {
+    const sync = () => setView(viewFromLocation(loadSavedKRS() !== null));
+
+    window.addEventListener("popstate", sync);
+
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = window.setTimeout(() => setToast(""), 4000);
+
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  function navigate(next: View) {
+    window.history.pushState(
+      null,
+      "",
+      next === "design" ? DESIGN_HASH : window.location.pathname
+    );
+    setView(next);
+    window.scrollTo(0, 0);
+  }
+
+  function goHome() {
+    setStage("idle");
+    setEditing(false);
+    navigate("home");
+  }
+
+  // KRS baru dikonfirmasi -> simpan, lalu ke halaman pengaturan desain
+  function handleConfirmNew(records: KRSRecord[]) {
+    if (!extracted) return;
+
+    setSaved(saveKRS(extracted.fileName, records));
+    setExtracted(null);
+    setStage("idle");
+    navigate("design");
+  }
+
+  // Data yang sudah tersimpan diedit lagi
+  function handleConfirmEdit(records: KRSRecord[]) {
+    if (!saved) return;
+
+    setSaved(saveKRS(saved.fileName, records));
+    setEditing(false);
+    setToast("Perubahan data disimpan.");
+  }
+
+  const showDesign = view === "design" && saved !== null;
+
+  return (
+    <div className="page">
+      <Header onHome={goHome} />
+
+      {showDesign ? (
+        <DesignPage
+          saved={saved}
+          onEditData={() => setEditing(true)}
+          onReupload={() => {
+            navigate("home");
+            setStage("upload");
+          }}
+        />
+      ) : (
+        <main className="hero">
+          <h1 className="hero__title">Re-Design your messy KRS</h1>
+
+          <p className="hero__text">
+            Click this button and upload your KRS schedule with .pdf file format
+          </p>
+
+          <button
+            type="button"
+            className="btn btn--white btn--lg"
+            onClick={() => setStage("upload")}
+          >
+            Upload KRS
+            <UploadIcon size={18} />
+          </button>
+
+          {saved && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => navigate("design")}
+            >
+              Lanjutkan dengan KRS tersimpan ({saved.fileName},{" "}
+              {saved.records.length} mata kuliah)
+            </button>
+          )}
+        </main>
+      )}
+
+      {stage === "upload" && (
+        <UploadModal
+          onCancel={() => setStage("idle")}
+          onExtracted={(fileName, records) => {
+            setExtracted({ fileName, records });
+            setStage("success");
+          }}
+        />
+      )}
+
+      {stage === "success" && extracted && (
+        <SuccessModal
+          fileName={extracted.fileName}
+          courseCount={extracted.records.length}
+          onContinue={() => setStage("confirm")}
+        />
+      )}
+
+      {stage === "confirm" && extracted && (
+        <ConfirmModal
+          fileName={extracted.fileName}
+          records={extracted.records}
+          onBack={() => setStage("upload")}
+          onConfirm={handleConfirmNew}
+        />
+      )}
+
+      {editing && saved && (
+        <ConfirmModal
+          fileName={saved.fileName}
+          records={saved.records}
+          backLabel="Batal"
+          onBack={() => setEditing(false)}
+          onConfirm={handleConfirmEdit}
+        />
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
