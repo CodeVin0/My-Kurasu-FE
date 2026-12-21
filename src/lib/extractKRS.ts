@@ -61,7 +61,11 @@ async function renderPage(page: PDFPageProxy, scale: number) {
     throw new Error("Browser ini tidak mendukung canvas.");
   }
 
-  await page.render({ canvasContext: context, viewport }).promise;
+  // pdfjs-dist versi baru mewajibkan `canvas`, versi lama belum mengenalnya.
+  // Parameter disiapkan sebagai variabel terpisah agar tipe kedua versi diterima.
+  const renderParams = { canvas, canvasContext: context, viewport };
+
+  await page.render(renderParams).promise;
 
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
 
