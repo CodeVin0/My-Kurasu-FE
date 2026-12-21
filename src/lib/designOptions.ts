@@ -83,12 +83,12 @@ export const DEFAULT_SETTINGS: DesignSettings = {
   themeId: "gaya-1",
   columns: {
     mataKuliah: true,
-    kode: true,
+    kode: false,
     waktu: true,
     ruang: true,
-    dosen: true,
-    smt: true,
-    sks: true,
+    dosen: false,
+    smt: false,
+    sks: false,
   },
   orientation: "portrait",
 };
