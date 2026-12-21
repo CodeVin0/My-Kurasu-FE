@@ -6,16 +6,20 @@ import ConfirmModal from "./components/ConfirmModal";
 import DesignPage from "./components/DesignPage";
 import Header from "./components/Header";
 import { UploadIcon } from "./components/Icons";
+import SampleModal from "./components/SampleModal";
+import SourceModal from "./components/SourceModal";
 import SuccessModal from "./components/SuccessModal";
 import UploadModal from "./components/UploadModal";
+import { DEMO_MODE } from "./lib/demo";
 import type { KRSRecord } from "./lib/extractKRS";
 import { loadSavedKRS, saveKRS, type SavedKRS } from "./lib/storage";
 
 // Layar utama: beranda atau halaman pengaturan desain (#desain).
 type View = "home" | "design";
 
-// Urutan pop-up di beranda: upload -> berhasil -> konfirmasi data
-type Stage = "idle" | "upload" | "success" | "confirm";
+// Urutan pop-up di beranda:
+//   (mode demo: pilih sumber -> contoh KRS) atau upload -> berhasil -> konfirmasi data
+type Stage = "idle" | "source" | "sample" | "upload" | "success" | "confirm";
 
 const DESIGN_HASH = "#desain";
 
@@ -65,6 +69,21 @@ export default function App() {
     window.scrollTo(0, 0);
   }
 
+  // Pintu masuk alur upload. Pada mode demo, pengguna memilih sumber KRS dulu.
+  function startUpload() {
+    setStage(DEMO_MODE ? "source" : "upload");
+  }
+
+  // Kembali dari upload/contoh: ke pilihan sumber (mode demo) atau tutup.
+  function backToSource() {
+    setStage(DEMO_MODE ? "source" : "idle");
+  }
+
+  function handleExtracted(fileName: string, records: KRSRecord[]) {
+    setExtracted({ fileName, records });
+    setStage("success");
+  }
+
   function goHome() {
     setStage("idle");
     setEditing(false);
@@ -102,7 +121,7 @@ export default function App() {
           onEditData={() => setEditing(true)}
           onReupload={() => {
             navigate("home");
-            setStage("upload");
+            startUpload();
           }}
         />
       ) : (
@@ -116,7 +135,7 @@ export default function App() {
           <button
             type="button"
             className="btn btn--white btn--lg"
-            onClick={() => setStage("upload")}
+            onClick={startUpload}
           >
             Upload KRS
             <UploadIcon size={18} />
@@ -135,14 +154,20 @@ export default function App() {
         </main>
       )}
 
-      {stage === "upload" && (
-        <UploadModal
-          onCancel={() => setStage("idle")}
-          onExtracted={(fileName, records) => {
-            setExtracted({ fileName, records });
-            setStage("success");
-          }}
+      {stage === "source" && (
+        <SourceModal
+          onUseSample={() => setStage("sample")}
+          onUpload={() => setStage("upload")}
+          onClose={() => setStage("idle")}
         />
+      )}
+
+      {stage === "sample" && (
+        <SampleModal onBack={backToSource} onExtracted={handleExtracted} />
+      )}
+
+      {stage === "upload" && (
+        <UploadModal onCancel={backToSource} onExtracted={handleExtracted} />
       )}
 
       {stage === "success" && extracted && (
@@ -157,7 +182,7 @@ export default function App() {
         <ConfirmModal
           fileName={extracted.fileName}
           records={extracted.records}
-          onBack={() => setStage("upload")}
+          onBack={startUpload}
           onConfirm={handleConfirmNew}
         />
       )}

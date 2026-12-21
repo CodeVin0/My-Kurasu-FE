@@ -372,6 +372,7 @@ textarea {
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.01em;
+  color: #5b5578;
 }
 
 .modal__subtitle {
@@ -1152,5 +1153,71 @@ textarea.cell {
 
   .card {
     padding: 1.15rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Pilihan sumber KRS (mode demo)
+--------------------------------------------------------------------------- */
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1.75rem 0;
+}
+
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.source-option:hover {
+  border-color: var(--purple-500);
+  background: var(--tint);
+}
+
+.source-option--highlight {
+  border-color: #c7a6f5;
+  background: var(--tint);
+}
+
+.source-option__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  background: var(--tint-strong);
+  color: var(--purple-700);
+}
+
+.source-option__title {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.source-option__text {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .source-list {
+    padding: 1rem 1.25rem 0;
   }
 }
