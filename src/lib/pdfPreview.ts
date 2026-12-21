@@ -30,7 +30,10 @@ export async function renderPdfPreview(
       const context = canvas.getContext("2d");
       if (!context) continue;
 
-      await page.render({ canvasContext: context, viewport }).promise;
+      const renderParams = { canvas, canvasContext: context, viewport };
+
+      await page.render(renderParams).promise;
+      
       images.push(canvas.toDataURL("image/png"));
     }
 
